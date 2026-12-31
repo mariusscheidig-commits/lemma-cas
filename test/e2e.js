@@ -44,6 +44,26 @@ const SHOTS = process.env.SHOTS;
     await page.fill('#input', '');
   });
 
+  await step('Menü und Startbildschirm', async () => {
+    const key = label => page.locator('#keypad').getByRole('button', { name: label, exact: true }).first().click();
+    await page.fill('#input', '');
+    await key('menu'); await key('4'); await key('2');
+    assert.equal(await page.inputValue('#input'), 'integral(;x;;)');
+    assert.ok(await page.locator('#overlay').isHidden());
+    await page.fill('#input', '');
+    await key('menu'); await key('▲▼'); await key('▲▼'); await key('enter'); await key('esc');
+    assert.match(await page.locator('.menu-title').textContent(), /^Rechner$/);
+    await page.locator('#overlay').getByRole('menuitem', { name: /Algebra/ }).click();
+    await page.keyboard.press('1');
+    assert.equal(await page.inputValue('#input'), 'solve(;x)');
+    await page.fill('#input', '');
+    await key('⌂'); await shot('start'); await key('2');
+    assert.ok(await page.locator('#view-analysis').isVisible());
+    await key('⌂'); await page.locator('#overlay').getByRole('button', { name: /Rechnen/ }).click();
+    await key('menu'); await shot('menue'); await key('esc');
+    assert.ok(await page.locator('#overlay').isHidden());
+  });
+
   await step('Schlichte Tastatur bleibt wählbar', async () => {
     const design = async v => { await page.click('#btn-menu'); await page.selectOption('#set-design', v); await page.getByRole('button', { name: 'Schließen' }).click(); };
     await design('flat');

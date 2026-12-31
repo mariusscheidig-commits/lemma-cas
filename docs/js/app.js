@@ -235,7 +235,7 @@
   const digit = label => [label, label, 0, 'num', null];
   const s2 = (label, text = label, back = 0) => ({ label, text, back });
   const CALC = [
-    c('esc', { a: 'esc' }), c('⌂', { a: 'home' }), c('◀', { a: 'left' }), c('tab', { a: 'tab' }), c('▶', { a: 'right' }), c('Vorl.', { p: 'Vorlagen' }, 'fnk word'), c('menu', { p: 'CAS' }, 'fnk word'),
+    c('esc', { a: 'esc' }), c('⌂', { a: 'home' }), c('◀', { a: 'left' }), c('▲▼', { a: 'down' }, 'fnk', s2('tab', { a: 'tab' })), c('▶', { a: 'right' }), c('Vorl.', { p: 'Vorlagen' }, 'fnk word'), c('menu', { a: 'menu' }, 'fnk word'),
     c('ctrl', { a: 'ctrl' }, 'ctrl'), c('⇧', { a: 'shift' }), c('var', { p: 'var' }, 'fnk word', s2('sto', ':=')), c('x', 'x', 'num'), c('y', 'y', 'num'), c('abc', { p: 'abc' }, 'fnk word abc-key'), c('del', { a: 'back' }, 'fnk word', s2('clear', { a: 'clear' })),
     c('=', '=', 'fnk', s2(':=')), c('trig', { p: 'trig' }, 'fnk word'), digit('7'), digit('8'), digit('9'), c('|▫|', 'abs()', 'fnk', s2('∫', 'integral(;x;;)', 5), 1), c('Katalog', { p: 'ƒ(x)' }, 'fnk word', s2('∞')),
     c('^', '^', 'fnk', s2('ⁿ√', 'root(;)', 2)), c('x²', '^2', 'fnk', s2('√', 'sqrt()', 1)), digit('4'), digit('5'), digit('6'), c('×', '*', 'fnk', s2('!', '!')), c('÷', '/', 'fnk', s2('d/dx', 'diff(;x)', 3)),
@@ -259,13 +259,21 @@
     if (second && alt) { t = alt.text; b = alt.back; }
     const wasSecond = second;
     second = false;
+    const menu = CAS.menu;
+    if (menu && (t.a !== 'menu' && t.a !== 'home' && t.a !== 'ctrl') && menu.isOpen()) {
+      const k = typeof t === 'object' ? t.a : t;
+      if (k && menu.key(k)) { renderKeypad(); return; }
+      menu.close();
+    }
     if (typeof t === 'object') {
       if (t.p) { sub = t.p; renderKeypad(); return; }
       if (t.a === 'ctrl') { second = !wasSecond; renderKeypad(); return; }
       if (t.a === 'shift') { upper = !upper; renderKeypad(); return; }
       if (t.a === 'back-to-main') sub = null;
       else if (t.a === 'esc') { sub = null; upper = false; if (editing) stopEdit(); }
-      else if (t.a === 'home') { sub = null; renderKeypad(); show('calc'); return; }
+      else if (t.a === 'home') { sub = null; renderKeypad(); menu.home(); return; }
+      else if (t.a === 'menu') { sub = null; renderKeypad(); menu.menu(); return; }
+      else if (t.a === 'down') { /* Pfeile wirken nur im Menü */ }
       else if (t.a === 'angle') $('#btn-angle').click();
       else if (t.a === 'approx') { action('enter'); $('#btn-approx').click(); }
       else if (t.a === 'tab') {
@@ -399,7 +407,7 @@
     state.history = []; stopEdit(); save(); renderHistory();
   });
 
-  CAS.app = { state, save, client, compute, el, tex, resultBody, resultMeta, renderHistory, applySettings, show, onShow: f => listeners.push(f) };
+  CAS.app = { insert, view: () => view, state, save, client, compute, el, tex, resultBody, resultMeta, renderHistory, applySettings, show, onShow: f => listeners.push(f) };
 
   applySettings();
   renderKeypad();

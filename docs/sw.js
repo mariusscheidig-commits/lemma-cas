@@ -1,5 +1,5 @@
 /* automatisch erzeugt von build-sw.js */
-const CACHE = 'lemma-5a04dd3b7474';
+const CACHE = 'lemma-84b14b5005b4';
 const FILES = [
  "./",
  "css/app.css",
@@ -13,6 +13,7 @@ const FILES = [
  "js/graph.js",
  "js/graphcore.js",
  "js/limit.js",
+ "js/menu.js",
  "js/numeric.js",
  "js/parser.js",
  "js/pretty.js",
