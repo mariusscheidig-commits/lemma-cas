@@ -12,6 +12,8 @@ Die App liegt im Ordner `docs/` und läuft über GitHub Pages:
 3. Teilen → **Zum Home-Bildschirm**. Danach einmal vom Home-Bildschirm mit Internet öffnen.
 4. Zum Prüfen: Flugmodus an, App erneut öffnen.
 
+Unter ☰ → Design wählst du zwischen „Taschenrechner“ und „Schlicht“. `ctrl` schaltet die Zweitbelegung.
+
 Verlauf und Definitionen liegen nur auf dem Gerät (localStorage).
 
 ## Entwickeln

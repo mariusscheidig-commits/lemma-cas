@@ -29,15 +29,34 @@ const SHOTS = process.env.SHOTS;
 
   await page.goto(url);
 
-  await step('Mathe-Tastatur: f(x) definieren und auswerten', async () => {
-    const key = label => page.locator('#keypad .keys button').getByText(label, { exact: true }).click();
-    const tab = label => page.locator('.key-tabs button').getByText(label, { exact: true }).click();
+  await step('Handrechner-Tastatur: definieren, ctrl-Belegung, Vorlagen', async () => {
+    const key = label => page.locator('#keypad').getByRole('button', { name: label, exact: true }).first().click();
     assert.equal(await page.getAttribute('#input', 'inputmode'), 'none');
-    await tab('ƒ(x)'); await key('f'); await key('('); await tab('123'); await key('x'); await key(')'); await key(':=');
-    await key('x'); await key('x²'); await key('−'); await key('4'); await key('↵');
+    for (const l of ['f', '(', 'x', ')', 'ctrl', ':=', 'x', 'x²', '−', '4', 'enter']) await key(l);
     await page.waitForFunction(() => document.querySelectorAll('#history .card').length === 1);
     await run('f(3)');
     assert.match(await cards.nth(1).locator('.out annotation').textContent(), /5$/);
+    await key('ctrl'); await key('√'); await key('9');
+    assert.equal(await page.inputValue('#input'), 'sqrt(9)');
+    await key('del'); await key('ctrl'); await key('clear');
+    await key('Vorl.'); await key('∫ₐᵇ'); await key('x');
+    assert.equal(await page.inputValue('#input'), 'integral(x;x;;)');
+    await page.fill('#input', '');
+  });
+
+  await step('Schlichte Tastatur bleibt wählbar', async () => {
+    const design = async v => { await page.click('#btn-menu'); await page.selectOption('#set-design', v); await page.getByRole('button', { name: 'Schließen' }).click(); };
+    await design('flat');
+    assert.equal(await page.locator('.key-tabs').count(), 1);
+    await design('calc');
+    assert.equal(await page.locator('.key-tabs').count(), 0);
+  });
+
+  await step('Betrag einer Summe von Integralen', async () => {
+    const n = await cards.count();
+    await run('abs(integral(sqrt(x)-1;x;0;1)+integral(sqrt(x)-1;x;1;4))');
+    assert.match(await cards.nth(n).locator('.out annotation').textContent(), /frac\{4\}\{3\}/);
+    await cards.nth(n).getByRole('button', { name: 'Eintrag löschen' }).click();
   });
 
   await step('Eingabe antippen, bearbeiten, ersetzen', async () => {

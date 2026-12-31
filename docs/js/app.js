@@ -22,7 +22,7 @@
   const KEY = 'lemma.v1';
   const defaults = () => ({
     history: [], vars: {}, funcs: {},
-    settings: { deg: false, approx: false, theme: 'auto', complex: false, native: false, keys: true },
+    settings: { design: 'calc', deg: false, approx: false, theme: 'auto', complex: false, native: false, keys: true },
     graph: { functions: [{ src: 'x^2-4', on: true }], view: null }
   });
   let state = defaults();
@@ -229,19 +229,105 @@
       op('('), op(')'), op(';'), ...BOTTOM
     ]
   };
+  // ---------- Handrechner-Tastatur ----------
+  // Taste: [Beschriftung, Text oder {a: Aktion} | {p: Seite}, Cursor zurück, Klasse, Zweitbelegung]
+  const c = (label, text = label, cls = 'fnk', second = null, back = 0) => [label, text, back, cls, second];
+  const digit = label => [label, label, 0, 'num', null];
+  const s2 = (label, text = label, back = 0) => ({ label, text, back });
+  const CALC = [
+    c('esc', { a: 'esc' }), c('⌂', { a: 'home' }), c('◀', { a: 'left' }), c('tab', { a: 'tab' }), c('▶', { a: 'right' }), c('Vorl.', { p: 'Vorlagen' }, 'fnk word'), c('menu', { p: 'CAS' }, 'fnk word'),
+    c('ctrl', { a: 'ctrl' }, 'ctrl'), c('⇧', { a: 'shift' }), c('var', { p: 'var' }, 'fnk word', s2('sto', ':=')), c('x', 'x', 'num'), c('y', 'y', 'num'), c('abc', { p: 'abc' }, 'fnk word abc-key'), c('del', { a: 'back' }, 'fnk word', s2('clear', { a: 'clear' })),
+    c('=', '=', 'fnk', s2(':=')), c('trig', { p: 'trig' }, 'fnk word'), digit('7'), digit('8'), digit('9'), c('|▫|', 'abs()', 'fnk', s2('∫', 'integral(;x;;)', 5), 1), c('Katalog', { p: 'ƒ(x)' }, 'fnk word', s2('∞')),
+    c('^', '^', 'fnk', s2('ⁿ√', 'root(;)', 2)), c('x²', '^2', 'fnk', s2('√', 'sqrt()', 1)), digit('4'), digit('5'), digit('6'), c('×', '*', 'fnk', s2('!', '!')), c('÷', '/', 'fnk', s2('d/dx', 'diff(;x)', 3)),
+    c('eˣ', 'e^()', 'fnk', s2('ln', 'ln()', 1), 1), c('10ˣ', '10^()', 'fnk', s2('log', 'log()', 1), 1), digit('1'), digit('2'), digit('3'), c('+', '+', 'fnk', s2(';', ';')), c('−', '-', 'fnk', s2('|', '|')),
+    c('(', '(', 'fnk', s2('[ ]', '[]', 1)), c(')', ')', 'fnk', s2('{ }', '{}', 1)), digit('0'), digit(','), c('(−)', '-', 'num', s2('ans')), c('enter', { a: 'enter' }, 'enter wide word', s2('≈', { a: 'approx' }))
+  ];
+  const LETTERS = [...'abcdefghijklmnopqrstuvwxyz'.split('').map(l => c(l, l, 'letter')), c('π', 'π', 'letter'), c(';', ';', 'letter')];
+  const TEMPLATES = [
+    c('|▫|', 'abs()', 'fnk', null, 1), c('√', 'sqrt()', 'fnk', null, 1), c('ⁿ√', 'root(;)', 'fnk', null, 2), c('logₐ', 'log(;)', 'fnk word', null, 2),
+    c('∫ₐᵇ', 'integral(;x;;)', 'fnk', null, 5), c('∫ dx', 'integral(;x)', 'fnk', null, 3), c('d/dx', 'diff(;x)', 'fnk word', null, 3),
+    c('lim', 'limit(;x;)', 'fnk word', null, 4), c('solve', 'solve(;x)', 'fnk word', null, 3), c('LGS', 'solve({;};{x;y})', 'fnk word', null, 9),
+    c('Vektor', '[;;]', 'fnk word', null, 3), c('f(x):=', 'f(x):=', 'fnk word'), c('Fläche', 'flaeche(;x;;)', 'fnk word', null, 5)
+  ];
+  const TRIG = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sinh', 'cosh', 'tanh'].map(n => c(n, n + '()', 'fnk word', null, 1)).concat(c('π', 'π'), c('°/rad', { a: 'angle' }, 'fnk word'));
+  let sub = null, second = false, upper = false;
+  const roomForLetters = matchMedia('(min-height: 1000px), (orientation: landscape) and (min-width: 900px) and (min-height: 700px)');
+  roomForLetters.addEventListener('change', () => renderKeypad());
+
+  function press([, text, back, , alt]) {
+    let t = text, b = back;
+    if (second && alt) { t = alt.text; b = alt.back; }
+    const wasSecond = second;
+    second = false;
+    if (typeof t === 'object') {
+      if (t.p) { sub = t.p; renderKeypad(); return; }
+      if (t.a === 'ctrl') { second = !wasSecond; renderKeypad(); return; }
+      if (t.a === 'shift') { upper = !upper; renderKeypad(); return; }
+      if (t.a === 'back-to-main') sub = null;
+      else if (t.a === 'esc') { sub = null; upper = false; if (editing) stopEdit(); }
+      else if (t.a === 'home') { sub = null; renderKeypad(); show('calc'); return; }
+      else if (t.a === 'angle') $('#btn-angle').click();
+      else if (t.a === 'approx') { action('enter'); $('#btn-approx').click(); }
+      else if (t.a === 'tab') {
+        const fields = [...document.querySelectorAll('.math-input')].filter(usable);
+        const next = fields[(fields.indexOf(current()) + 1) % fields.length];
+        if (next) next.focus();
+      } else action(t.a);
+    } else {
+      insert(upper && /^[a-z]$/.test(t) ? t.toUpperCase() : t, b);
+      upper = false;
+      sub = null;
+    }
+    renderKeypad();
+  }
+
+  function calcKey(def) {
+    const [label, , , cls, alt] = def;
+    const shown = upper && /^[a-z]$/.test(label) ? label.toUpperCase() : label;
+    const b = el('button', { type: 'button', class: cls, 'aria-label': second && alt ? alt.label : shown },
+      alt ? el('small', { 'aria-hidden': 'true' }, alt.label) : null, el('span', {}, shown));
+    if (label === 'ctrl') b.setAttribute('aria-pressed', second);
+    if (label === '⇧') b.setAttribute('aria-pressed', upper);
+    b.addEventListener('click', () => press(def));
+    return b;
+  }
+  const grid = (keys, cls = '') => el('div', { class: 'keys ' + cls }, ...keys.map(calcKey));
+
+  function renderCalcKeypad(pad) {
+    const letters = roomForLetters.matches;
+    if (sub === 'abc' && letters) sub = null;
+    if (second) pad.classList.add('second'); else pad.classList.remove('second');
+    if (!sub) {
+      // Sind die Buchstaben sichtbar, wird aus „abc“ die Taste für den Ableitungsstrich
+      pad.append(grid(letters ? CALC.map(k => (k[3].includes('abc-key') ? c("f'", "'") : k)) : CALC));
+      if (letters) pad.append(grid(LETTERS, 'letters'));
+      return;
+    }
+    let keys;
+    if (sub === 'abc') keys = LETTERS;
+    else if (sub === 'Vorlagen') keys = TEMPLATES;
+    else if (sub === 'trig') keys = TRIG;
+    else if (sub === 'var') {
+      keys = [...Object.keys(state.vars).map(n => c(n, n, 'fnk word')), ...Object.keys(state.funcs).map(n => c(n + '()', n + '()', 'fnk word', null, 1)), c('sto', ':=')];
+    } else keys = PAGES[sub].filter(k => !k[1] || !k[1].a).map(([label, text, back, cls]) => c(label, text, 'fnk ' + (cls === 'word' ? 'word' : ''), null, back));
+    pad.append(grid([c('↩', { a: 'back-to-main' }, 'ctrl'), c('◀', { a: 'left' }), c('▶', { a: 'right' }), c('del', { a: 'back' }, 'fnk word'), c('(', '('), c(')', ')'), c('enter', { a: 'enter' }, 'enter word')]), grid(keys, 'sub'));
+  }
+
   let page = '123';
   function renderKeypad() {
     const pad = $('#keypad');
     pad.textContent = '';
+    pad.classList.remove('second');
+    if (state.settings.design === 'calc') { renderCalcKeypad(pad); return; }
     const tabs = el('div', { class: 'key-tabs', role: 'tablist' });
     Object.keys(PAGES).forEach(name => tabs.append(el('button', { role: 'tab', 'aria-selected': name === page, onclick: () => { page = name; renderKeypad(); } }, name)));
-    const grid = el('div', { class: 'keys' });
+    const gridEl = el('div', { class: 'keys' });
     PAGES[page].forEach(([label, text, back, cls]) => {
       const b = el('button', { type: 'button', class: cls || false }, label);
       b.addEventListener('click', () => (typeof text === 'object' ? action(text.a) : insert(text, back)));
-      grid.append(b);
+      gridEl.append(b);
     });
-    pad.append(tabs, grid);
+    pad.append(tabs, gridEl);
   }
   // Fokus bleibt beim Eingabefeld
   $('#keypad').addEventListener('pointerdown', e => e.preventDefault());
@@ -270,6 +356,7 @@
     const s = state.settings;
     if (s.theme === 'auto') delete document.documentElement.dataset.theme;
     else document.documentElement.dataset.theme = s.theme;
+    document.documentElement.dataset.design = s.design;
     $('#btn-approx').textContent = s.approx ? 'Dezimal' : 'Exakt';
     $('#btn-angle').textContent = s.deg ? 'GRD' : 'RAD';
     $('#keypad').hidden = !s.keys || s.native;
@@ -297,12 +384,14 @@
   }
   $('#btn-menu').addEventListener('click', () => {
     $('#set-theme').value = state.settings.theme;
+    $('#set-design').value = state.settings.design;
     $('#set-complex').checked = state.settings.complex;
     $('#set-native').checked = state.settings.native;
     renderDefinitions();
     $('#menu').showModal();
   });
   $('#set-theme').addEventListener('change', e => changeSetting('theme', e.target.value));
+  $('#set-design').addEventListener('change', e => { changeSetting('design', e.target.value); sub = null; renderKeypad(); });
   $('#set-complex').addEventListener('change', e => changeSetting('complex', e.target.checked));
   $('#set-native').addEventListener('change', e => changeSetting('native', e.target.checked));
   $('#btn-clear-history').addEventListener('click', () => {
@@ -312,8 +401,8 @@
 
   CAS.app = { state, save, client, compute, el, tex, resultBody, resultMeta, renderHistory, applySettings, show, onShow: f => listeners.push(f) };
 
-  renderKeypad();
   applySettings();
+  renderKeypad();
   renderHistory();
   show('calc');
 
