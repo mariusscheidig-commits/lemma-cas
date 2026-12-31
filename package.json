@@ -1,0 +1,21 @@
+{
+  "name": "lemma-cas",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "test": "node --test test/engine.test.js",
+    "e2e": "node test/e2e.js",
+    "build": "node build-sw.js",
+    "start": "node serve.js",
+    "vendor": "node vendor.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "decimal.js": "10.6.0",
+    "katex": "0.19.6",
+    "nerdamer": "2.1.0"
+  },
+  "private": true
+}

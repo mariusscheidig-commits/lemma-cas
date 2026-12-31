@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Lemma">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="theme-color" content="#f4f1ea">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+  <title>Lemma – CAS-Rechner</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="vendor/katex/katex.min.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div id="app">
+    <header>
+      <nav id="tabs" role="tablist" aria-label="Bereiche">
+        <button data-view="calc" role="tab">Rechner</button>
+        <button data-view="algebra" role="tab">Algebra</button>
+        <button data-view="analysis" role="tab">Analysis</button>
+        <button data-view="graph" role="tab">Graph</button>
+        <button data-view="vector" role="tab">Vektoren</button>
+        <button data-view="stats" role="tab">Stochastik</button>
+      </nav>
+      <div id="toolbar">
+        <button id="btn-approx" title="Exakt oder dezimal">Exakt</button>
+        <button id="btn-angle" title="Bogenmaß oder Grad">RAD</button>
+        <button id="btn-keys" title="Tastatur ein- oder ausblenden" aria-label="Tastatur ein- oder ausblenden">⌨︎</button>
+        <button id="btn-menu" title="Einstellungen und Hilfe" aria-label="Einstellungen und Hilfe">☰</button>
+      </div>
+    </header>
+
+    <div id="content">
+      <main>
+        <section id="view-calc" class="view">
+          <ol id="history" aria-live="polite"></ol>
+          <div id="entry">
+            <div id="editing" hidden><span>Alten Eintrag bearbeiten</span><button id="btn-cancel-edit">Abbrechen</button></div>
+            <div id="preview" aria-hidden="true"></div>
+            <div class="entry-row">
+              <input id="input" class="math-input" type="text" aria-label="Eingabe" placeholder="z. B. solve(x^2-5x+6=0; x)"
+                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+              <button id="btn-run" class="primary" aria-label="Berechnen">↵</button>
+            </div>
+          </div>
+        </section>
+        <section id="view-algebra" class="view tool-view" hidden></section>
+        <section id="view-analysis" class="view tool-view" hidden></section>
+        <section id="view-vector" class="view tool-view" hidden></section>
+        <section id="view-stats" class="view tool-view" hidden></section>
+        <section id="view-graph" class="view" hidden></section>
+        <div id="busy" hidden role="status"><span class="spinner"></span> Rechnet … <button id="btn-abort">Abbrechen</button></div>
+      </main>
+      <aside id="keypad" aria-label="Mathe-Tastatur"></aside>
+    </div>
+  </div>
+
+  <dialog id="menu">
+    <form method="dialog" class="dialog-head"><h2>Einstellungen</h2><button aria-label="Schließen">✕</button></form>
+    <div class="setting"><label for="set-theme">Darstellung</label>
+      <select id="set-theme"><option value="auto">Wie das System</option><option value="light">Hell</option><option value="dark">Dunkel</option></select></div>
+    <div class="setting"><label for="set-complex">Komplexe Lösungen zeigen</label><input id="set-complex" type="checkbox"></div>
+    <div class="setting"><label for="set-native">iPad-Tastatur statt Mathe-Tastatur</label><input id="set-native" type="checkbox"></div>
+    <h3>Variablen und Funktionen</h3>
+    <ul id="definitions"></ul>
+    <button id="btn-clear-history" class="danger">Verlauf löschen</button>
+    <h3>Kurzhilfe</h3>
+    <div id="help">
+      <p>Dezimalzahlen mit <b>Komma</b> (2,5), Argumente mit <b>Semikolon</b>. Zwischen zwei Variablen steht ein Malzeichen: a*b (ab ist eine eigene Variable).</p>
+      <p><code>a:=5</code> · <code>f(x):=x^2-4</code> · <code>f(3)</code> · <code>f'(2)</code> · <code>ans</code></p>
+      <p><code>solve(x^2=4; x)</code> · <code>solve({x+y=3; x-y=1}; {x; y})</code> · <code>factor</code> · <code>expand</code> · <code>simplify</code></p>
+      <p><code>diff(f; x)</code> · <code>integral(f; x)</code> · <code>integral(f; x; a; b)</code> · <code>limit(f; x; a)</code> · <code>tangente(f; x; x0)</code></p>
+      <p><code>nullstellen(f)</code> · <code>extrema(f)</code> · <code>wendepunkte(f)</code> · <code>flaeche(f; x; a; b)</code></p>
+      <p><code>ln</code> ist der natürliche, <code>log</code> der Zehnerlogarithmus, <code>log(8; 2)</code> zur Basis 2.</p>
+      <p><code>dotP([1;2;3]; [4;5;6])</code> · <code>crossP</code> · <code>norm</code> · <code>winkel</code> · <code>nCr(5; 2)</code> · <code>binompdf(n; p; k)</code> · <code>normcdf(a; b; μ; σ)</code></p>
+      <p>Die Marke „✓ geprüft“ bedeutet: Das Ergebnis hat eine numerische Gegenprobe an Stichproben bestanden. Sie ist kein Beweis.</p>
+    </div>
+  </dialog>
+
+  <script src="vendor/katex/katex.min.js"></script>
+  <script src="vendor/decimal/decimal.js"></script>
+  <script src="js/parser.js"></script>
+  <script src="js/numeric.js"></script>
+  <script src="js/stats.js"></script>
+  <script src="js/pretty.js"></script>
+  <script src="js/limit.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/graphcore.js"></script>
+  <script src="js/client.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/graph.js"></script>
+</body>
+</html>
